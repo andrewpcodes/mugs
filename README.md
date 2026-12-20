@@ -91,6 +91,7 @@ Environment variables:
 - `DB_POOL_SIZE` — connection pool size, defaults to `5` (Supabase's session pooler allows few clients)
 - `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` — Supabase Auth issuer
 - `APP_SECURITY_JWT_AUDIENCE` — expected JWT audience, defaults to `authenticated`
+- `APP_MUGS_DEFAULT_STANDARD_POUR_OUNCES` — standard pour for a new mug that doesn't give one, defaults to `16`
 - `SERVER_PORT` — HTTP port, defaults to `8080`
 
 ## API model generation

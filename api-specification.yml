@@ -431,10 +431,10 @@ components:
           minimum: 0
           exclusiveMinimum: true
           maximum: 128
-          default: 16
           description: >-
             The regular pour you would get for the same price without the mug. Must not exceed
-            sizeOunces. Used to work out what each fill saves.
+            sizeOunces. Used to work out what each fill saves. When left out, the server's
+            configured default is used (16 unless changed).
           example: 16
         membershipCost:
           type: number

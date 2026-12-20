@@ -1,5 +1,6 @@
 package com.overmild.mugs.services;
 
+import com.overmild.mugs.configs.MugsProperties;
 import com.overmild.mugs.exceptions.ConflictException;
 import com.overmild.mugs.exceptions.InvalidRequestException;
 import com.overmild.mugs.exceptions.NotFoundException;
@@ -14,7 +15,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,12 +26,12 @@ import static com.overmild.mugs.services.Inputs.requiredText;
 @RequiredArgsConstructor
 public class MugService {
 
-    static final BigDecimal DEFAULT_STANDARD_POUR = BigDecimal.valueOf(16);
     private static final String DUPLICATE_MESSAGE = "You already have a mug with this number at this venue";
 
     private final MugRepository mugRepository;
     private final FillRepository fillRepository;
     private final OwnerService ownerService;
+    private final MugsProperties properties;
 
     @Transactional(readOnly = true)
     public List<MugWithStats> list(UUID ownerId) {
@@ -56,7 +56,7 @@ public class MugService {
                 request.getMugNumber(),
                 request.getVenue(),
                 request.getSizeOunces(),
-                request.getStandardPourOunces() != null ? request.getStandardPourOunces() : DEFAULT_STANDARD_POUR,
+                request.getStandardPourOunces() != null ? request.getStandardPourOunces() : properties.defaultStandardPourOunces(),
                 request.getMembershipCost(),
                 request.getPurchaseDate(),
                 request.getRenewalDate(),
