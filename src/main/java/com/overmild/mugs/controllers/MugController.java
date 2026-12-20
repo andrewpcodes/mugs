@@ -1,103 +1,68 @@
 package com.overmild.mugs.controllers;
 
-import com.overmild.mugs.mappers.MugMapper;
-import com.overmild.mugs.models.*;
-import com.overmild.mugs.models.entities.MugEntity;
-import com.overmild.mugs.models.entities.MugHistoryEntity;
+import com.overmild.mugs.mappers.ResponseMapper;
+import com.overmild.mugs.models.CreateMugRequest;
+import com.overmild.mugs.models.MugResponse;
+import com.overmild.mugs.models.UpdateMugRequest;
 import com.overmild.mugs.services.MugService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
 import java.util.List;
 
-@Slf4j
-@RequiredArgsConstructor
 @RestController
-@Validated
+@RequiredArgsConstructor
 public class MugController {
 
     private final MugService mugService;
-    private final MugMapper mugMapper;
+    private final ResponseMapper mapper;
 
     @GetMapping("/api/mugs")
-    public List<MugResponse> getMugs() {
-        log.info("Received request for all mugs");
-        return mugService.getAllMugs().stream()
-                .map(mugMapper::toMugResponse)
-                .toList();
-    }
-
-    @GetMapping("/api/mugs/{mugId}")
-    public MugResponse getMugById(@PathVariable @NotBlank String mugId) {
-        log.info("Received request for mug id={}", mugId);
-        return mugMapper.toMugResponse(mugService.getMugById(mugId));
-    }
-
-    @GetMapping("/api/mugs/{mugId}/history")
-    public List<MugHistoryResponse> getMugHistoryByMugId(@PathVariable @NotBlank String mugId) {
-        log.info("Received request for mug history id={}", mugId);
-        return mugService.getMugHistoryByMugId(mugId).stream()
-                .map(mugMapper::toMugHistoryResponse)
-                .toList();
-    }
-
-    @GetMapping("/api/mugs/owners/{ownerId}")
-    public List<MugResponse> getMugsByOwnerId(@AuthenticationPrincipal Jwt jwt, @PathVariable @NotBlank String ownerId) {
-        log.info("Received request for owner mugs ownerId={} requester={}", ownerId, jwt.getSubject());
-        return mugService.getMugsByOwnerId(ownerId, jwt.getSubject()).stream()
-                .map(mugMapper::toMugResponse)
+    public List<MugResponse> listMugs(@AuthenticationPrincipal Jwt jwt) {
+        return mugService.list(CurrentUser.ownerId(jwt)).stream()
+                .map(mapper::toMugResponse)
                 .toList();
     }
 
     @PostMapping("/api/mugs")
-    public MugResponse createMug(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateMugRequest request) {
-        MugEntity mugEntity = mugService.createMug(
-                jwt.getSubject(),
-                request.getPurchaseDate(),
-                request.getRenewalDate(),
-                request.getCost(),
-                request.getSizeOunces()
-        );
-        return mugMapper.toMugResponse(mugEntity);
+    public ResponseEntity<MugResponse> createMug(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody CreateMugRequest request
+    ) {
+        MugResponse mug = mapper.toMugResponse(
+                mugService.create(CurrentUser.ownerId(jwt), CurrentUser.email(jwt), request));
+        return ResponseEntity.created(URI.create("/api/mugs/" + mug.getId())).body(mug);
     }
 
-    @PutMapping("/api/mugs/{mugId}")
+    @GetMapping("/api/mugs/{mugId}")
+    public MugResponse getMug(@AuthenticationPrincipal Jwt jwt, @PathVariable @Min(1) long mugId) {
+        return mapper.toMugResponse(mugService.get(CurrentUser.ownerId(jwt), mugId));
+    }
+
+    @PatchMapping("/api/mugs/{mugId}")
     public MugResponse updateMug(
             @AuthenticationPrincipal Jwt jwt,
-            @PathVariable @NotBlank String mugId,
+            @PathVariable @Min(1) long mugId,
             @Valid @RequestBody UpdateMugRequest request
     ) {
-        return mugMapper.toMugResponse(mugService.updateMug(
-                mugId,
-                jwt.getSubject(),
-                request.getPurchaseDate(),
-                request.getRenewalDate(),
-                request.getCost(),
-                request.getSizeOunces()
-        ));
+        return mapper.toMugResponse(mugService.update(CurrentUser.ownerId(jwt), mugId, request));
     }
 
     @DeleteMapping("/api/mugs/{mugId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteMug(@AuthenticationPrincipal Jwt jwt, @PathVariable @NotBlank String mugId) {
-        mugService.deleteMug(mugId, jwt.getSubject());
-    }
-
-    @PostMapping("/api/mugs/{mugId}/history")
-    @ResponseStatus(HttpStatus.CREATED)
-    public MugHistoryResponse addHistory(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable @NotBlank String mugId,
-            @Valid @RequestBody AddMugHistoryRequest request
-    ) {
-        MugHistoryEntity historyEntry = mugService.addHistoryEntry(mugId, jwt.getSubject(), request.getEntry());
-        return mugMapper.toMugHistoryResponse(historyEntry);
+    public ResponseEntity<Void> deleteMug(@AuthenticationPrincipal Jwt jwt, @PathVariable @Min(1) long mugId) {
+        mugService.delete(CurrentUser.ownerId(jwt), mugId);
+        return ResponseEntity.noContent().build();
     }
 }

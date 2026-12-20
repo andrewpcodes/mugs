@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: mugs
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI:https://jrtcojpgdubbmgsmnhgs.supabase.co/auth/v1}
+  # Postgres. In production this is the Supabase session pooler, e.g.
+  # jdbc:postgresql://aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/mugs}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    hikari:
+      # Supabase's session pooler allows few clients per project, so keep the pool small.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+  flyway:
+    locations: classpath:db/migration
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    url: /api-specification.yml
+
+app:
+  mugs:
+    # Standard pour used for a new mug that doesn't give one; drives the payoff math.
+    default-standard-pour-ounces: ${APP_MUGS_DEFAULT_STANDARD_POUR_OUNCES:16}
+  security:
+    jwt:
+      audience: ${APP_SECURITY_JWT_AUDIENCE:authenticated}
+  cors:
+    allowed-origins: http://localhost:5173
+    allowed-origin-patterns: ${APP_CORS_ALLOWED_ORIGIN_PATTERNS:}
+    allow-credentials: ${APP_CORS_ALLOW_CREDENTIALS:false}
+    max-age: ${APP_CORS_MAX_AGE:3600}
+    exposed-headers: Location
