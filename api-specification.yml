@@ -390,7 +390,6 @@ components:
         avatarUrl:
           type: string
           format: uri
-          maxLength: 500
           example: https://example.com/avatar.png
         homeVenue:
           type: string

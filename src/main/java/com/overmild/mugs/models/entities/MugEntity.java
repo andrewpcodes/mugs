@@ -3,14 +3,18 @@ package com.overmild.mugs.models.entities;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.UUID;
 
 public record MugEntity(
-        String id,
-        String ownerUserId,
+        Long id,
+        UUID ownerId,
+        String mugNumber,
+        String venue,
+        BigDecimal sizeOunces,
+        BigDecimal standardPourOunces,
+        BigDecimal membershipCost,
         LocalDate purchaseDate,
         LocalDate renewalDate,
-        BigDecimal cost,
-        BigDecimal sizeOunces,
         Instant createdAt,
         Instant updatedAt
 ) {
