@@ -2,39 +2,126 @@ openapi: 3.0.3
 info:
   title: Mugs REST API
   version: v1
-  description: API schemas for mug resources and mug history
+  description: >-
+    Track your own mug club memberships: your owner profile, your mugs, and the fills you log
+    on them. Every operation requires a Supabase JWT and only ever reads or changes the caller's
+    own data. A mug or fill that belongs to someone else returns 404, the same as one that does
+    not exist.
 tags:
+  - name: Owner
+    description: The signed-in user's profile
   - name: Mugs
-    description: Operations for managing mugs and mug history
+    description: The signed-in user's mugs
+  - name: Fills
+    description: Fills logged on the signed-in user's mugs
+security:
+  - bearerAuth: []
 paths:
-  /api/mugs/{mugId}:
+  /api/me:
     get:
-      tags: [Mugs]
-      summary: Get mug by ID
-      operationId: getMugById
-      parameters:
-        - $ref: '#/components/parameters/mugId'
+      tags: [Owner]
+      summary: Get my profile
+      description: Returns the caller's profile, creating it on the first request.
+      operationId: getMe
       responses:
         '200':
-          description: Mug returned
+          description: Profile returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Owner]
+      summary: Update my profile
+      description: Fields left out of the body are unchanged.
+      operationId: updateMe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOwnerRequest'
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/mugs:
+    get:
+      tags: [Mugs]
+      summary: List my mugs
+      description: The caller's mugs, newest first.
+      operationId: listMugs
+      responses:
+        '200':
+          description: Mugs returned
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MugResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Mugs]
+      summary: Create a mug
+      operationId: createMug
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMugRequest'
+      responses:
+        '201':
+          description: Mug created
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MugResponse'
-        '404':
-          description: Mug not found
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-    put:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/mugs/{mugId}:
+    parameters:
+      - $ref: '#/components/parameters/mugId'
+    get:
       tags: [Mugs]
-      summary: Update mug
+      summary: Get one of my mugs
+      operationId: getMug
+      responses:
+        '200':
+          description: Mug returned, with stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MugResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Mugs]
+      summary: Update one of my mugs
+      description: Fields left out of the body are unchanged.
       operationId: updateMug
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/mugId'
       requestBody:
         required: true
         content:
@@ -49,223 +136,193 @@ paths:
               schema:
                 $ref: '#/components/schemas/MugResponse'
         '400':
-          description: Invalid request
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Unauthorized
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '403':
-          description: Forbidden
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          description: Mug not found
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
     delete:
       tags: [Mugs]
-      summary: Delete mug
+      summary: Delete one of my mugs
+      description: Also deletes every fill on the mug.
       operationId: deleteMug
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/mugId'
       responses:
         '204':
           description: Mug deleted
         '401':
-          description: Unauthorized
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '403':
-          description: Forbidden
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          description: Mug not found
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-  /api/mugs/{mugId}/history:
+          $ref: '#/components/responses/NotFound'
+
+  /api/mugs/{mugId}/fills:
+    parameters:
+      - $ref: '#/components/parameters/mugId'
     get:
-      tags: [Mugs]
-      summary: Get mug history by mug ID
-      operationId: getMugHistoryByMugId
+      tags: [Fills]
+      summary: List fills on one of my mugs
+      description: Newest first. `from` and `to` are inclusive.
+      operationId: listFills
       parameters:
-        - $ref: '#/components/parameters/mugId'
+        - in: query
+          name: from
+          required: false
+          schema:
+            type: string
+            format: date
+          example: "2026-12-01"
+        - in: query
+          name: to
+          required: false
+          schema:
+            type: string
+            format: date
+          example: "2026-12-31"
       responses:
         '200':
-          description: Mug history returned
+          description: Fills returned
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/MugHistoryResponse'
+                  $ref: '#/components/schemas/FillResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          description: Mug not found
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
+          $ref: '#/components/responses/NotFound'
     post:
-      tags: [Mugs]
-      summary: Add mug history entry
-      operationId: addMugHistory
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/mugId'
+      tags: [Fills]
+      summary: Log a fill on one of my mugs
+      operationId: createFill
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AddMugHistoryRequest'
+              $ref: '#/components/schemas/CreateFillRequest'
       responses:
         '201':
-          description: History entry created
+          description: Fill logged
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MugHistoryResponse'
+                $ref: '#/components/schemas/FillResponse'
         '400':
-          description: Invalid request
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Unauthorized
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '403':
-          description: Forbidden
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          description: Mug not found
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-  /api/mugs/owners/{ownerId}:
-    get:
-      tags: [Mugs]
-      summary: Get mugs by owner
-      operationId: getMugsByOwnerId
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/ownerId'
-      responses:
-        '200':
-          description: Owner mugs returned
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/MugResponse'
-        '403':
-          description: Forbidden
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-  /api/mugs:
-    get:
-      tags: [Mugs]
-      summary: Get all mugs
-      operationId: getAllMugs
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: All mugs returned
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/MugResponse'
-        '403':
-          description: Forbidden
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-    post:
-      tags: [Mugs]
-      summary: Create mug
-      operationId: createMug
-      security:
-        - bearerAuth: []
+          $ref: '#/components/responses/NotFound'
+
+  /api/mugs/{mugId}/fills/{fillId}:
+    parameters:
+      - $ref: '#/components/parameters/mugId'
+      - $ref: '#/components/parameters/fillId'
+    patch:
+      tags: [Fills]
+      summary: Correct a fill
+      description: Fields left out of the body are unchanged.
+      operationId: updateFill
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateMugRequest'
+              $ref: '#/components/schemas/UpdateFillRequest'
       responses:
-        '201':
-          description: Mug created
+        '200':
+          description: Fill updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MugResponse'
+                $ref: '#/components/schemas/FillResponse'
         '400':
-          description: Invalid request
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Unauthorized
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Fills]
+      summary: Delete a fill
+      operationId: deleteFill
+      responses:
+        '204':
+          description: Fill deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: Supabase access token. The `sub` claim is the owner id.
+
   parameters:
     mugId:
       in: path
       name: mugId
       required: true
       schema:
-        type: string
-      example: f95af6c7-c9c5-44c9-95a4-8520d9f77d84
-    ownerId:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 17
+    fillId:
       in: path
-      name: ownerId
+      name: fillId
       required: true
       schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 203
+
+  headers:
+    Location:
+      description: URL of the created resource
+      schema:
         type: string
-      example: 1d20f53f-2c6d-49d1-8f36-8eaf2d9f9939
+        format: uri-reference
+      example: /api/mugs/17
+
+  responses:
+    BadRequest:
+      description: The request failed validation
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Unauthorized:
+      description: Missing or invalid bearer token
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    NotFound:
+      description: Not found, or not yours
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Conflict:
+      description: You already have a mug with this number at this venue
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
   schemas:
     ProblemDetail:
       type: object
@@ -282,119 +339,383 @@ components:
         instance:
           type: string
           format: uri
+
+    # Owner
+
+    OwnerResponse:
+      type: object
+      required:
+        - id
+        - displayName
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The Supabase user id (JWT `sub`).
+          example: 1d20f53f-2c6d-49d1-8f36-8eaf2d9f9939
+        displayName:
+          type: string
+          example: Andrew
+        email:
+          type: string
+          format: email
+          description: Copied from the JWT on each sign-in; read-only.
+          example: andrew@example.com
+        avatarUrl:
+          type: string
+          format: uri
+          example: https://example.com/avatar.png
+        homeVenue:
+          type: string
+          example: Overmild Brewing
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-01-15T19:02:11Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-12-18T22:40:03Z"
+    UpdateOwnerRequest:
+      type: object
+      description: Every field is optional; a field left out is unchanged.
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: Andrew
+        avatarUrl:
+          type: string
+          format: uri
+          maxLength: 500
+          example: https://example.com/avatar.png
+        homeVenue:
+          type: string
+          maxLength: 100
+          example: Overmild Brewing
+
+    # Mugs
+
     CreateMugRequest:
       type: object
       required:
+        - mugNumber
+        - venue
+        - sizeOunces
+        - membershipCost
         - purchaseDate
         - renewalDate
-        - cost
-        - sizeOunces
       properties:
-        purchaseDate:
-          type: string
-          format: date
-          example: "2025-01-15"
-        renewalDate:
-          type: string
-          format: date
-          example: "2026-01-15"
-        cost:
-          type: number
-          minimum: 0
-          example: 18.99
-        sizeOunces:
-          type: number
-          exclusiveMinimum: true
-          minimum: 0
-          example: 12.0
-    UpdateMugRequest:
-      type: object
-      required:
-        - purchaseDate
-        - renewalDate
-        - cost
-        - sizeOunces
-      properties:
-        purchaseDate:
-          type: string
-          format: date
-          example: "2025-01-15"
-        renewalDate:
-          type: string
-          format: date
-          example: "2026-01-15"
-        cost:
-          type: number
-          minimum: 0
-          example: 21.5
-        sizeOunces:
-          type: number
-          exclusiveMinimum: true
-          minimum: 0
-          example: 14.0
-    AddMugHistoryRequest:
-      type: object
-      required:
-        - entry
-      properties:
-        entry:
+        mugNumber:
           type: string
           minLength: 1
-          example: Replaced lid and cleaned seal
+          maxLength: 20
+          description: Text, so values like "042" or "A-12" keep their form.
+          example: "42"
+        venue:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Overmild Brewing
+        sizeOunces:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 128
+          description: What the mug holds.
+          example: 20
+        standardPourOunces:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 128
+          default: 16
+          description: >-
+            The regular pour you would get for the same price without the mug. Must not exceed
+            sizeOunces. Used to work out what each fill saves.
+          example: 16
+        membershipCost:
+          type: number
+          minimum: 0
+          example: 75.00
+        purchaseDate:
+          type: string
+          format: date
+          example: "2026-01-15"
+        renewalDate:
+          type: string
+          format: date
+          description: Must be on or after purchaseDate.
+          example: "2027-01-15"
+    UpdateMugRequest:
+      type: object
+      description: >-
+        Every field is optional; a field left out is unchanged. The same rules as
+        CreateMugRequest apply to the mug after the change.
+      properties:
+        mugNumber:
+          type: string
+          minLength: 1
+          maxLength: 20
+          example: "42"
+        venue:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Overmild Brewing
+        sizeOunces:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 128
+          example: 20
+        standardPourOunces:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 128
+          example: 16
+        membershipCost:
+          type: number
+          minimum: 0
+          example: 75.00
+        purchaseDate:
+          type: string
+          format: date
+          example: "2026-01-15"
+        renewalDate:
+          type: string
+          format: date
+          example: "2027-01-15"
     MugResponse:
       type: object
       required:
         - id
-        - ownerUserId
+        - mugNumber
+        - venue
+        - sizeOunces
+        - standardPourOunces
+        - membershipCost
         - purchaseDate
         - renewalDate
-        - cost
-        - sizeOunces
+        - stats
+        - createdAt
+        - updatedAt
       properties:
         id:
+          type: integer
+          format: int64
+          example: 17
+        mugNumber:
           type: string
-          example: f95af6c7-c9c5-44c9-95a4-8520d9f77d84
-        ownerUserId:
+          example: "42"
+        venue:
           type: string
-          example: 1d20f53f-2c6d-49d1-8f36-8eaf2d9f9939
+          example: Overmild Brewing
+        sizeOunces:
+          type: number
+          example: 20
+        standardPourOunces:
+          type: number
+          example: 16
+        membershipCost:
+          type: number
+          example: 75.00
         purchaseDate:
           type: string
           format: date
-          example: "2025-01-15"
+          example: "2026-01-15"
         renewalDate:
           type: string
           format: date
-          example: "2026-01-15"
-        cost:
+          example: "2027-01-15"
+        stats:
+          $ref: '#/components/schemas/MugStats'
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-01-15T19:02:11Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-12-18T22:40:03Z"
+    MugStats:
+      type: object
+      description: >-
+        Totals computed from the mug's fills. Each fill saves
+        price x (sizeOunces - standardPourOunces) / standardPourOunces; a half pour compares half
+        the mug with half a standard pour, so the same formula holds.
+      required:
+        - fillCount
+        - fullPours
+        - halfPours
+        - totalSpent
+        - extraOunces
+        - saved
+        - leftToPayoff
+        - paidOff
+      properties:
+        fillCount:
+          type: integer
+          minimum: 0
+          example: 14
+        fullPours:
+          type: integer
+          minimum: 0
+          example: 11
+        halfPours:
+          type: integer
+          minimum: 0
+          example: 3
+        totalSpent:
+          type: number
+          description: Sum of fill prices.
+          example: 98.50
+        extraOunces:
+          type: number
+          description: Ounces poured beyond what standard pours would have given.
+          example: 50.0
+        saved:
+          type: number
+          description: Sum of what each fill saved, rounded to cents.
+          example: 24.63
+        leftToPayoff:
           type: number
           minimum: 0
-          example: 18.99
-        sizeOunces:
+          description: membershipCost minus saved, never below 0.
+          example: 50.37
+        paidOff:
+          type: boolean
+          description: True once leftToPayoff reaches 0.
+          example: false
+        lastFilledOn:
+          type: string
+          format: date
+          description: Absent when the mug has no fills.
+          example: "2026-12-18"
+
+    # Fills
+
+    Pour:
+      type: string
+      enum: [FULL, HALF]
+      example: FULL
+    Style:
+      type: string
+      enum:
+        - IPA
+        - PALE_ALE
+        - LAGER
+        - PILSNER
+        - AMBER
+        - WHEAT
+        - BELGIAN
+        - SOUR
+        - STOUT
+        - PORTER
+        - CIDER
+        - SELTZER
+        - OTHER
+      example: IPA
+    CreateFillRequest:
+      type: object
+      required:
+        - pour
+        - drinkName
+        - style
+        - price
+      properties:
+        pour:
+          $ref: '#/components/schemas/Pour'
+        drinkName:
+          type: string
+          minLength: 1
+          maxLength: 80
+          example: Juicy Bits
+        style:
+          $ref: '#/components/schemas/Style'
+        price:
           type: number
-          exclusiveMinimum: true
           minimum: 0
-          example: 12.0
-    MugHistoryResponse:
+          description: What you paid for this fill.
+          example: 6.00
+        filledOn:
+          type: string
+          format: date
+          description: >-
+            The user's local date. Defaults to today when left out. Must not be after today in the
+            furthest-ahead time zone (UTC+14).
+          example: "2026-12-18"
+        note:
+          type: string
+          maxLength: 500
+          example: Fresh keg
+    UpdateFillRequest:
+      type: object
+      description: Every field is optional; a field left out is unchanged.
+      properties:
+        pour:
+          $ref: '#/components/schemas/Pour'
+        drinkName:
+          type: string
+          minLength: 1
+          maxLength: 80
+          example: Juicy Bits
+        style:
+          $ref: '#/components/schemas/Style'
+        price:
+          type: number
+          minimum: 0
+          example: 6.00
+        filledOn:
+          type: string
+          format: date
+          example: "2026-12-18"
+        note:
+          type: string
+          maxLength: 500
+          example: Fresh keg
+    FillResponse:
       type: object
       required:
         - id
         - mugId
-        - addedByUserId
-        - entry
+        - pour
+        - drinkName
+        - style
+        - price
+        - filledOn
         - createdAt
       properties:
         id:
-          type: string
-          example: 4b551322-7834-4218-bf7f-aa7d27c0f6b1
+          type: integer
+          format: int64
+          example: 203
         mugId:
+          type: integer
+          format: int64
+          example: 17
+        pour:
+          $ref: '#/components/schemas/Pour'
+        drinkName:
           type: string
-          example: f95af6c7-c9c5-44c9-95a4-8520d9f77d84
-        addedByUserId:
+          example: Juicy Bits
+        style:
+          $ref: '#/components/schemas/Style'
+        price:
+          type: number
+          example: 6.00
+        filledOn:
           type: string
-          example: 1d20f53f-2c6d-49d1-8f36-8eaf2d9f9939
-        entry:
+          format: date
+          example: "2026-12-18"
+        note:
           type: string
-          example: Replaced lid and cleaned seal
+          example: Fresh keg
         createdAt:
           type: string
-          example: "2026-06-16T20:03:11.843827Z"
+          format: date-time
+          example: "2026-12-18T22:40:03Z"
