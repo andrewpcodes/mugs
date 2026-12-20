@@ -91,7 +91,6 @@ Environment variables:
 - `DB_POOL_SIZE` — connection pool size, defaults to `5` (Supabase's session pooler allows few clients)
 - `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` — Supabase Auth issuer
 - `APP_SECURITY_JWT_AUDIENCE` — expected JWT audience, defaults to `authenticated`
-- `APP_TIME_ZONE` — zone for "today" when a fill is logged without a date, defaults to `America/New_York`
 - `SERVER_PORT` — HTTP port, defaults to `8080`
 
 ## API model generation

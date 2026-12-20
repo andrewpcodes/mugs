@@ -645,7 +645,7 @@ components:
           type: string
           format: date
           description: >-
-            The user's local date. Defaults to today when left out. Must not be after today in the
+            The user's local date. Defaults to today in UTC when left out. Must not be after today in the
             furthest-ahead time zone (UTC+14).
           example: "2026-12-18"
         note:

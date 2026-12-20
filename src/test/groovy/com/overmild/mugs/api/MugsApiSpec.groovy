@@ -15,6 +15,9 @@ import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import spock.lang.Specification
 
+import java.time.LocalDate
+import java.time.ZoneOffset
+
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -195,7 +198,7 @@ class MugsApiSpec extends Specification {
 
     // Fills
 
-    def "logging a fill returns 201 and defaults the date to today"() {
+    def "logging a fill returns 201 and defaults the date to today in UTC"() {
         given:
         long mugId = createMug(ALICE)
 
@@ -208,7 +211,7 @@ class MugsApiSpec extends Specification {
                 .andExpect(jsonPath('$.drinkName').value("Juicy Bits"))
                 .andExpect(jsonPath('$.style').value("IPA"))
                 .andExpect(jsonPath('$.price').value(6.00d))
-                .andExpect(jsonPath('$.filledOn').value("2026-12-20"))
+                .andExpect(jsonPath('$.filledOn').value(LocalDate.now(ZoneOffset.UTC).toString()))
                 .andExpect(jsonPath('$.note').value("Fresh keg"))
     }
 
@@ -227,16 +230,16 @@ class MugsApiSpec extends Specification {
                 [pour: "PINT"],
                 [drinkName: " "],
                 [price: -1],
-                [filledOn: "2026-12-22"],
+                [filledOn: LocalDate.now(ZoneOffset.UTC).plusDays(2).toString()],
         ]
     }
 
-    def "a fill dated tomorrow in New York is allowed, since it is already that day further east"() {
+    def "a fill dated today in the furthest-ahead time zone is allowed, so local dates work everywhere"() {
         given:
         long mugId = createMug(ALICE)
 
         expect:
-        call(post("/api/mugs/$mugId/fills").content(json(fillInput(filledOn: "2026-12-21"))), ALICE)
+        call(post("/api/mugs/$mugId/fills").content(json(fillInput(filledOn: LocalDate.now(ZoneOffset.ofHours(14)).toString()))), ALICE)
                 .andExpect(status().isCreated())
     }
 

@@ -6,7 +6,7 @@ import com.overmild.mugs.models.CreateFillRequest;
 import com.overmild.mugs.models.UpdateFillRequest;
 import com.overmild.mugs.models.entities.FillEntity;
 import com.overmild.mugs.repositories.FillRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,7 +20,6 @@ import static com.overmild.mugs.services.Inputs.optionalText;
 import static com.overmild.mugs.services.Inputs.requiredText;
 
 @Service
-@RequiredArgsConstructor
 public class FillService {
 
     /** The furthest-ahead time zone; a date after today there is in the future for everyone. */
@@ -29,6 +28,18 @@ public class FillService {
     private final FillRepository fillRepository;
     private final MugService mugService;
     private final Clock clock;
+
+    @Autowired
+    public FillService(FillRepository fillRepository, MugService mugService) {
+        this(fillRepository, mugService, Clock.systemUTC());
+    }
+
+    /** All dates and times are UTC; tests pass a fixed clock. */
+    FillService(FillRepository fillRepository, MugService mugService, Clock clock) {
+        this.fillRepository = fillRepository;
+        this.mugService = mugService;
+        this.clock = clock;
+    }
 
     @Transactional(readOnly = true)
     public List<FillEntity> list(UUID ownerId, long mugId, LocalDate from, LocalDate to) {
